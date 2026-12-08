@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mini Quiz vui vẻ 🎉</title>
+<style>
+:root{font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;color:#20243a;background:#f5f7ff}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:22px;background:radial-gradient(circle at 15% 15%,#fff2c9,transparent 32%),radial-gradient(circle at 85% 80%,#d9e8ff,transparent 35%),#f5f7ff}
+.card{width:min(560px,100%);background:#fff;border:1px solid #e8eaf4;border-radius:28px;padding:clamp(24px,5vw,42px);box-shadow:0 24px 80px #29345b18;text-align:center}
+.emoji{font-size:54px;margin-bottom:12px}.tag{display:inline-block;background:#eef2ff;color:#545dc2;border-radius:99px;padding:7px 13px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+h1{font-size:clamp(27px,5vw,38px);margin:16px 0 10px;letter-spacing:-.04em}.desc{color:#737990;line-height:1.65;margin:0 auto 25px;max-width:420px}
+.question{font-size:18px;font-weight:750;margin:22px 0 16px}.choices{display:grid;gap:11px}.choice,.mainbtn{border:0;border-radius:14px;padding:15px 18px;font-size:16px;font-weight:750;cursor:pointer;transition:transform .15s,filter .15s}.choice{background:#f2f4fb;color:#333954}.choice:hover,.mainbtn:hover{transform:translateY(-2px);filter:brightness(.98)}.mainbtn{background:#625be7;color:#fff;width:100%;box-shadow:0 9px 20px #625be733}.small{font-size:12px;color:#9aa0b2;margin-top:18px}.progress{height:9px;background:#eceefa;border-radius:99px;overflow:hidden;margin:24px 0 10px}.bar{height:100%;width:0;background:linear-gradient(90deg,#8a7cf5,#f3a5cb);transition:width .3s}.status{font-weight:750;color:#666d8b;min-height:24px}
+#scare{position:fixed;inset:0;background:#000;display:none;z-index:20}#scare.show{display:grid;place-items:center}#scare video{width:100%;height:100%;object-fit:contain;background:#000}#exit{position:fixed;z-index:30;right:16px;top:16px;background:#ffffffd9;color:#111;border:0;border-radius:99px;padding:10px 14px;font-weight:800;cursor:pointer;display:none}#exit.show{display:block}.error{color:#ffb4b4;background:#2a1111;padding:14px;border-radius:12px;max-width:650px;margin:15px;text-align:center;line-height:1.5}a{color:inherit}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="card" id="card">
+  <div class="emoji" id="emoji">🎉</div>
+  <span class="tag">Mini personality quiz</span>
+  <h1 id="title">Bạn có phải người tinh mắt?</h1>
+  <p class="desc" id="desc">Một bài kiểm tra siêu ngắn chỉ mất vài giây. Chọn đáp án bạn thích nhất nhé!</p>
+  <div id="game">
+    <p class="question" id="question">Bạn thích kiểu cuối tuần nào?</p>
+    <div class="choices" id="choices">
+      <button class="choice">🍕 Ăn ngon và xem phim</button>
+      <button class="choice">🌿 Đi dạo khám phá</button>
+      <button class="choice">🎮 Chơi game cùng bạn</button>
+    </div>
+    <div class="progress"><div class="bar" id="bar"></div></div>
+    <div class="status" id="status">Câu 1 / 3</div>
+  </div>
+  <p class="small">Âm thanh có thể phát lớn. Bạn có thể thoát bất cứ lúc nào bằng nút ESC.</p>
+</main>
+<div id="scare" aria-hidden="true"><video id="video" playsinline preload="auto"></video><div id="videoError" class="error" hidden>Không tải được video. Hãy tải video MP4 về cùng thư mục với index.html và đặt tên là <b>scare.mp4</b>, sau đó tải lại trang.</div></div>
+<button id="exit" type="button">Thoát (ESC)</button>
+<script>
+(() => {
+  'use strict';
+  const ARCHIVE_VIDEO = 'https://web.archive.org/web/20220301060345if_/https://pnrtscr.com/video.mp4';
+  const LOCAL_VIDEO = './scare.mp4';
+  const questions = [
+    {emoji:'🎉',title:'Bạn có phải người tinh mắt?',desc:'Một bài kiểm tra siêu ngắn chỉ mất vài giây. Chọn đáp án bạn thích nhất nhé!',q:'Bạn thích kiểu cuối tuần nào?',a:['🍕 Ăn ngon và xem phim','🌿 Đi dạo khám phá','🎮 Chơi game cùng bạn']},
+    {emoji:'🧐',title:'Câu tiếp theo nhé!',desc:'Bạn đang làm rất tốt. Còn một chút nữa là có kết quả.',q:'Nếu thấy một chiếc hộp bí ẩn, bạn sẽ…',a:['🎁 Mở ngay lập tức','🔍 Kiểm tra thật kỹ','🙈 Nhờ bạn mở hộ']},
+    {emoji:'🏆',title:'Câu cuối cùng!',desc:'Sẵn sàng xem kết quả chưa?',q:'Bạn tự tin mức nào về độ gan dạ?',a:['💪 Cực kỳ tự tin','😎 Cũng bình thường','😅 Hơi rén một chút']}
+  ];
+  const $ = id => document.getElementById(id);
+  const video = $('video');
+  let step = 0, started = false, fallbackTried = false, countdownTimer;
+  video.src = LOCAL_VIDEO;
+  video.addEventListener('error', () => {
+    if (!fallbackTried && video.currentSrc && !video.currentSrc.includes('web.archive.org')) {
+      fallbackTried = true;
+      video.src = ARCHIVE_VIDEO;
+      video.load();
+    } else {
+      $('videoError').hidden = false;
+    }
+  });
+  function render(){
+    const q=questions[step]; $('emoji').textContent=q.emoji; $('title').textContent=q.title;
+    $('desc').textContent=q.desc; $('question').textContent=q.q; $('status').textContent=`Câu ${step+1} / ${questions.length}`;
+    $('bar').style.width=`${step/questions.length*100}%`;
+    $('choices').replaceChildren(...q.a.map(label=>{const b=document.createElement('button');b.className='choice';b.textContent=label;b.addEventListener('click',next);return b;}));
+  }
+  function next(){
+    if(step < questions.length-1){step++;render();return;}
+    beginReveal();
+  }
+  async function beginReveal(){
+    if(started)return; started=true;
+    $('title').textContent='Đang phân tích kết quả…'; $('emoji').textContent='✨';
+    $('desc').textContent='Đừng rời đi nhé, kết quả đang được tải.';
+    $('question').textContent='Đang hoàn tất bài kiểm tra'; $('choices').replaceChildren(); $('bar').style.width='100%'; $('status').textContent='Vui lòng chờ một chút…';
+    // Nạp video trước khi chuyển cảnh; phát âm thanh chỉ sau tương tác của người dùng.
+    try { video.load(); } catch(e) {}
+    let n=4; $('status').textContent=`Sẵn sàng trong ${n}…`;
+    countdownTimer=setInterval(()=>{n--; if(n>0){$('status').textContent=`Sẵn sàng trong ${n}…`;}else{clearInterval(countdownTimer);showScare();}},1000);
+  }
+  async function showScare(){
+    $('scare').classList.add('show'); $('scare').setAttribute('aria-hidden','false'); $('exit').classList.add('show');
+    // Không nháy đèn liên tục; chỉ dùng cắt cảnh/rung nhẹ để tránh hiệu ứng nhạy cảm ánh sáng.
+    try { await video.play(); } catch(err) { $('videoError').hidden=false; }
+    try { if(!document.fullscreenElement) await $('scare').requestFullscreen(); } catch(err) { /* Fullscreen có thể bị trình duyệt từ chối; video vẫn phát. */ }
+  }
+  function exitScare(){clearInterval(countdownTimer);video.pause();try{video.currentTime=0;}catch(e){};if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});$('scare').classList.remove('show');$('scare').setAttribute('aria-hidden','true');$('exit').classList.remove('show');$('videoError').hidden=true;started=false;step=0;render();}
+  $('exit').addEventListener('click',exitScare);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape' && $('scare').classList.contains('show'))exitScare();});
+  render();
+})();
+</script>
+</body>
+</html>
